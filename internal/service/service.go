@@ -19,15 +19,15 @@ type MetricUpdate struct {
 	Value string
 }
 
-type Metrics struct {
+type Service struct {
 	storage Storage
 }
 
-func New(storage Storage) *Metrics {
-	return &Metrics{storage: storage}
+func New(storage Storage) *Service {
+	return &Service{storage: storage}
 }
 
-func (m *Metrics) Update(ctx context.Context, metric MetricUpdate) error {
+func (m *Service) Update(ctx context.Context, metric MetricUpdate) error {
 	if metric.Value == "" {
 		return ErrEmptyValue
 	}
