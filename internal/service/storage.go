@@ -11,3 +11,8 @@ type CounterStorage interface {
 	AddCounter(ctx context.Context, key string, value int64) (int64, error)
 	GetCounter(ctx context.Context, key string) (int64, error)
 }
+
+type Storage interface {
+	GaugeStorage
+	CounterStorage
+}
