@@ -1,10 +1,15 @@
 package service
 
-import "errors"
+import (
+	"errors"
+	"fmt"
+)
 
 var (
-	ErrMetricNotFound    = errors.New("metric not found")
-	ErrInvalidMetricType = errors.New("invalid metric type")
-	ErrInvalidValue      = errors.New("invalid value for a metric type")
-	ErrEmptyValue        = errors.New("metric value is empty")
+	ErrValidation     = errors.New("validation error")
+	ErrMetricNotFound = errors.New("metric not found")
+
+	ErrInvalidMetricType = fmt.Errorf("%w: invalid metric type", ErrValidation)
+	ErrInvalidValue      = fmt.Errorf("%w: invalid value for a metric type", ErrValidation)
+	ErrEmptyValue        = fmt.Errorf("%w: metric value is empty", ErrValidation)
 )
