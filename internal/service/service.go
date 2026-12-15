@@ -1,7 +1,6 @@
 package service
 
 import (
-	"context"
 	"fmt"
 	"strconv"
 )
@@ -27,7 +26,7 @@ func New(storage Storage) *Service {
 	return &Service{storage: storage}
 }
 
-func (m *Service) Update(ctx context.Context, metric MetricUpdate) error {
+func (m *Service) Update(metric MetricUpdate) error {
 	if metric.Value == "" {
 		return ErrEmptyValue
 	}
@@ -37,14 +36,14 @@ func (m *Service) Update(ctx context.Context, metric MetricUpdate) error {
 		if err != nil {
 			return fmt.Errorf("%w (%s): %w", ErrInvalidValue, metric.Type, err)
 		}
-		_, err = m.storage.AddCounter(ctx, metric.Name, val)
+		_, err = m.storage.AddCounter(metric.Name, val)
 		return err
 	case Gauge:
 		val, err := strconv.ParseFloat(metric.Value, 64)
 		if err != nil {
 			return fmt.Errorf("%w (%s): %w", ErrInvalidValue, metric.Type, err)
 		}
-		return m.storage.SetGauge(ctx, metric.Name, val)
+		return m.storage.SetGauge(metric.Name, val)
 	default:
 		return ErrInvalidMetricType
 	}

@@ -20,7 +20,7 @@ func UpdateMetric(s *service.Service) func(http.ResponseWriter, *http.Request) {
 			Value: metricValue,
 		}
 
-		err := s.Update(r.Context(), metricUpdate)
+		err := s.Update(metricUpdate)
 
 		if errors.Is(err, service.ErrValidation) {
 			http.Error(w, err.Error(), http.StatusBadRequest)

@@ -1,7 +1,6 @@
 package repository
 
 import (
-	"context"
 	"sync"
 
 	"github.com/ali-practicum/metron/internal/service"
@@ -20,14 +19,14 @@ func NewMemoryStorage() *memoryStorage {
 	}
 }
 
-func (m *memoryStorage) SetGauge(ctx context.Context, key string, value float64) error {
+func (m *memoryStorage) SetGauge(key string, value float64) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.gauges[key] = value
 	return nil
 }
 
-func (m *memoryStorage) GetGauge(ctx context.Context, key string) (float64, error) {
+func (m *memoryStorage) GetGauge(key string) (float64, error) {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 
@@ -38,14 +37,14 @@ func (m *memoryStorage) GetGauge(ctx context.Context, key string) (float64, erro
 	return 0, service.ErrMetricNotFound
 }
 
-func (m *memoryStorage) AddCounter(ctx context.Context, key string, value int64) (int64, error) {
+func (m *memoryStorage) AddCounter(key string, value int64) (int64, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.counters[key] += value
 	return m.counters[key], nil
 }
 
-func (m *memoryStorage) GetCounter(ctx context.Context, key string) (int64, error) {
+func (m *memoryStorage) GetCounter(key string) (int64, error) {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 
