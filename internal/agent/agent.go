@@ -3,20 +3,10 @@ package agent
 import (
 	"errors"
 	"log/slog"
-	"math/rand/v2"
 	"runtime"
 	"sync"
 	"time"
 )
-
-type GaugeMetrics struct {
-	runtime.MemStats
-	RandomValue float64
-}
-
-type CounterMetrics struct {
-	PollCount int64
-}
 
 type Publisher interface {
 	PublishGauge(gauge GaugeMetrics) error
@@ -83,10 +73,13 @@ func (a *agent) Run() {
 }
 
 func (a *agent) collect() {
+	var m runtime.MemStats
+	runtime.ReadMemStats(&m)
+	gauge := makeGaugeMetrics(&m)
+
 	a.mu.Lock()
-	a.counter.PollCount++
-	a.gauge.RandomValue = rand.Float64()
-	runtime.ReadMemStats(&a.gauge.MemStats)
+	a.counter["PollCount"]++
+	a.gauge = gauge
 	a.mu.Unlock()
 }
 
@@ -94,7 +87,7 @@ func (a *agent) publish() error {
 	a.mu.Lock()
 	counter := a.counter
 	gauge := a.gauge
-	a.counter.PollCount = 0
+	a.counter = make(CounterMetrics)
 
 	a.mu.Unlock()
 
@@ -102,7 +95,9 @@ func (a *agent) publish() error {
 
 	if counterErr != nil {
 		a.mu.Lock()
-		a.counter.PollCount += counter.PollCount
+		for key, val := range counter {
+			a.counter[key] += val
+		}
 		a.mu.Unlock()
 	}
 
