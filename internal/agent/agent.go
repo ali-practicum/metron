@@ -48,6 +48,7 @@ func New(pollInterval, reportInterval time.Duration, log *slog.Logger, publisher
 		reportInterval: reportInterval,
 		publisher:      publisher,
 		log:            log,
+		counter:        make(CounterMetrics),
 	}
 }
 
