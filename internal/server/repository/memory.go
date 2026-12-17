@@ -1,6 +1,7 @@
 package repository
 
 import (
+	"maps"
 	"sync"
 
 	"github.com/ali-practicum/metron/internal/server/service"
@@ -53,4 +54,16 @@ func (m *memoryStorage) GetCounter(key string) (int64, error) {
 	}
 
 	return 0, service.ErrMetricNotFound
+}
+
+func (m *memoryStorage) GetAllCounters() map[string]int64 {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return maps.Clone(m.counters)
+}
+
+func (m *memoryStorage) GetAllGauges() map[string]float64 {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return maps.Clone(m.gauges)
 }
