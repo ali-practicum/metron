@@ -3,7 +3,7 @@ package repository
 import (
 	"sync"
 
-	"github.com/ali-practicum/metron/internal/service"
+	"github.com/ali-practicum/metron/internal/server/service"
 )
 
 type memoryStorage struct {
