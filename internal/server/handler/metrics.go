@@ -4,7 +4,7 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/ali-practicum/metron/internal/service"
+	"github.com/ali-practicum/metron/internal/server/service"
 )
 
 func UpdateMetric(s *service.Service) func(http.ResponseWriter, *http.Request) {
