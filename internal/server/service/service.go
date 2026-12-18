@@ -29,15 +29,15 @@ type MetricValue struct {
 	Name  string
 }
 
-type Service struct {
+type service struct {
 	storage Storage
 }
 
-func New(storage Storage) *Service {
-	return &Service{storage: storage}
+func New(storage Storage) *service {
+	return &service{storage: storage}
 }
 
-func (s *Service) Get(metric MetricGet) (string, error) {
+func (s *service) Get(metric MetricGet) (string, error) {
 	switch metric.Type {
 	case Counter:
 		val, err := s.storage.GetCounter(metric.Name)
@@ -56,7 +56,7 @@ func (s *Service) Get(metric MetricGet) (string, error) {
 	}
 }
 
-func (s *Service) GetAll() []MetricValue {
+func (s *service) GetAll() []MetricValue {
 	counters := s.storage.GetAllCounters()
 	gauges := s.storage.GetAllGauges()
 
@@ -82,7 +82,7 @@ func (s *Service) GetAll() []MetricValue {
 	return m
 }
 
-func (s *Service) Update(metric MetricUpdate) error {
+func (s *service) Update(metric MetricUpdate) error {
 	if metric.Value == "" {
 		return ErrEmptyValue
 	}

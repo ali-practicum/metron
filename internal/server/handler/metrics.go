@@ -11,10 +11,16 @@ import (
 	"github.com/ali-practicum/metron/internal/server/service"
 )
 
+type Service interface {
+	Get(metric service.MetricGet) (string, error)
+	GetAll() []service.MetricValue
+	Update(metric service.MetricUpdate) error
+}
+
 //go:embed views/*.html
 var views embed.FS
 
-func GetMetrics(s *service.Service) func(http.ResponseWriter, *http.Request) {
+func GetMetrics(s Service) func(http.ResponseWriter, *http.Request) {
 	tpl := template.Must(template.ParseFS(views, "views/metrics.html"))
 	return func(w http.ResponseWriter, r *http.Request) {
 		m := s.GetAll()
@@ -32,7 +38,7 @@ func GetMetrics(s *service.Service) func(http.ResponseWriter, *http.Request) {
 	}
 }
 
-func GetMetric(s *service.Service) func(http.ResponseWriter, *http.Request) {
+func GetMetric(s Service) func(http.ResponseWriter, *http.Request) {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/plain")
 		metricType := r.PathValue("metricType")
@@ -64,7 +70,7 @@ func GetMetric(s *service.Service) func(http.ResponseWriter, *http.Request) {
 	}
 }
 
-func UpdateMetric(s *service.Service) func(http.ResponseWriter, *http.Request) {
+func UpdateMetric(s Service) func(http.ResponseWriter, *http.Request) {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/plain")
 		metricType := r.PathValue("metricType")
