@@ -11,7 +11,7 @@ import (
 	"github.com/ali-practicum/metron/internal/server/service"
 )
 
-type Service interface {
+type Collector interface {
 	Get(metric service.MetricGet) (string, error)
 	GetAll() []service.MetricValue
 	Update(metric service.MetricUpdate) error
@@ -20,10 +20,10 @@ type Service interface {
 //go:embed views/*.html
 var views embed.FS
 
-func GetMetrics(s Service) func(http.ResponseWriter, *http.Request) {
+func GetMetrics(c Collector) func(http.ResponseWriter, *http.Request) {
 	tpl := template.Must(template.ParseFS(views, "views/metrics.html"))
 	return func(w http.ResponseWriter, r *http.Request) {
-		m := s.GetAll()
+		m := c.GetAll()
 
 		var buf bytes.Buffer
 
@@ -38,7 +38,7 @@ func GetMetrics(s Service) func(http.ResponseWriter, *http.Request) {
 	}
 }
 
-func GetMetric(s Service) func(http.ResponseWriter, *http.Request) {
+func GetMetric(c Collector) func(http.ResponseWriter, *http.Request) {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/plain")
 		metricType := r.PathValue("metricType")
@@ -49,7 +49,7 @@ func GetMetric(s Service) func(http.ResponseWriter, *http.Request) {
 			Name: metricName,
 		}
 
-		val, err := s.Get(metricGet)
+		val, err := c.Get(metricGet)
 
 		if errors.Is(err, service.ErrValidation) {
 			http.Error(w, err.Error(), http.StatusBadRequest)
@@ -70,7 +70,7 @@ func GetMetric(s Service) func(http.ResponseWriter, *http.Request) {
 	}
 }
 
-func UpdateMetric(s Service) func(http.ResponseWriter, *http.Request) {
+func UpdateMetric(c Collector) func(http.ResponseWriter, *http.Request) {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/plain")
 		metricType := r.PathValue("metricType")
@@ -83,7 +83,7 @@ func UpdateMetric(s Service) func(http.ResponseWriter, *http.Request) {
 			Value: metricValue,
 		}
 
-		err := s.Update(metricUpdate)
+		err := c.Update(metricUpdate)
 
 		if errors.Is(err, service.ErrValidation) {
 			http.Error(w, err.Error(), http.StatusBadRequest)

@@ -7,11 +7,11 @@ import (
 	"github.com/go-chi/chi/v5"
 )
 
-func NewRouter(s handler.Service) http.Handler {
+func NewRouter(c handler.Collector) http.Handler {
 	r := chi.NewRouter()
 	r.Use(handler.RejectDoubleSlashes)
-	r.Post("/update/{metricType}/{metricName}/{metricValue}", handler.UpdateMetric(s))
-	r.Get("/value/{metricType}/{metricName}", handler.GetMetric(s))
-	r.Get("/", handler.GetMetrics(s))
+	r.Post("/update/{metricType}/{metricName}/{metricValue}", handler.UpdateMetric(c))
+	r.Get("/value/{metricType}/{metricName}", handler.GetMetric(c))
+	r.Get("/", handler.GetMetrics(c))
 	return r
 }

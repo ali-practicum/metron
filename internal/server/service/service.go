@@ -29,24 +29,27 @@ type MetricValue struct {
 	Name  string
 }
 
-type service struct {
+type collector struct {
 	storage Storage
 }
 
-func New(storage Storage) *service {
-	return &service{storage: storage}
+func NewCollector(storage Storage) *collector {
+	if storage == nil {
+		panic("nil Storage")
+	}
+	return &collector{storage: storage}
 }
 
-func (s *service) Get(metric MetricGet) (string, error) {
+func (c *collector) Get(metric MetricGet) (string, error) {
 	switch metric.Type {
 	case Counter:
-		val, err := s.storage.GetCounter(metric.Name)
+		val, err := c.storage.GetCounter(metric.Name)
 		if err != nil {
 			return "", err
 		}
 		return strconv.FormatInt(val, 10), nil
 	case Gauge:
-		val, err := s.storage.GetGauge(metric.Name)
+		val, err := c.storage.GetGauge(metric.Name)
 		if err != nil {
 			return "", err
 		}
@@ -56,9 +59,9 @@ func (s *service) Get(metric MetricGet) (string, error) {
 	}
 }
 
-func (s *service) GetAll() []MetricValue {
-	counters := s.storage.GetAllCounters()
-	gauges := s.storage.GetAllGauges()
+func (c *collector) GetAll() []MetricValue {
+	counters := c.storage.GetAllCounters()
+	gauges := c.storage.GetAllGauges()
 
 	m := make([]MetricValue, 0, len(counters)+len(gauges))
 
@@ -82,7 +85,7 @@ func (s *service) GetAll() []MetricValue {
 	return m
 }
 
-func (s *service) Update(metric MetricUpdate) error {
+func (c *collector) Update(metric MetricUpdate) error {
 	if metric.Value == "" {
 		return ErrEmptyValue
 	}
@@ -92,14 +95,14 @@ func (s *service) Update(metric MetricUpdate) error {
 		if err != nil {
 			return fmt.Errorf("%w (%s): %w", ErrInvalidValue, metric.Type, err)
 		}
-		_, err = s.storage.AddCounter(metric.Name, val)
+		_, err = c.storage.AddCounter(metric.Name, val)
 		return err
 	case Gauge:
 		val, err := strconv.ParseFloat(metric.Value, 64)
 		if err != nil {
 			return fmt.Errorf("%w (%s): %w", ErrInvalidValue, metric.Type, err)
 		}
-		return s.storage.SetGauge(metric.Name, val)
+		return c.storage.SetGauge(metric.Name, val)
 	default:
 		return ErrInvalidMetricType
 	}

@@ -11,8 +11,8 @@ import (
 
 func main() {
 	storage := repository.NewMemoryStorage()
-	s := service.New(storage)
-	r := server.NewRouter(s)
+	c := service.NewCollector(storage)
+	r := server.NewRouter(c)
 	err := http.ListenAndServe(`:8080`, r)
 
 	if err != nil {
