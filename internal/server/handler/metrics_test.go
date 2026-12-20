@@ -1,7 +1,6 @@
 package handler
 
 import (
-	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -28,6 +27,18 @@ func setupStorage(t *testing.T, gauges map[string]float64, counters map[string]i
 	}
 
 	return storage
+}
+
+func newTestRequest(method string, params map[string]string) *http.Request {
+	// NOTE: we use "/" as a placeholder because these tests bypass
+	// the router and set path parameters manually.
+	request := httptest.NewRequest(method, "/", nil)
+
+	for key, value := range params {
+		request.SetPathValue(key, value)
+	}
+
+	return request
 }
 
 func TestGetMetrics(t *testing.T) {
@@ -89,7 +100,7 @@ func TestGetMetrics(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			request := httptest.NewRequest(http.MethodGet, "/", nil)
+			request := newTestRequest(http.MethodGet, nil)
 			storage := setupStorage(t, tt.gauges, tt.counters)
 
 			c := service.NewCollector(storage)
@@ -179,15 +190,10 @@ func TestGetMetric(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			// NOTE: the handler doesn't use the URL path directly.
-			// We set it for consistency with the actual HTTP request.
-			path := fmt.Sprintf("/value/%s/%s", tt.metricType, tt.metricName)
-			request := httptest.NewRequest(http.MethodGet, path, nil)
-
-			// NOTE: since we bypass the router, we have to set
-			// the path parameters manually.
-			request.SetPathValue("metricType", string(tt.metricType))
-			request.SetPathValue("metricName", string(tt.metricName))
+			request := newTestRequest(http.MethodGet, map[string]string{
+				"metricType": string(tt.metricType),
+				"metricName": tt.metricName,
+			})
 
 			storage := setupStorage(t, tt.gauges, tt.counters)
 
@@ -207,6 +213,184 @@ func TestGetMetric(t *testing.T) {
 			require.Equal(t, tt.want.statusCode, res.StatusCode, string(resBody))
 			assert.Contains(t, res.Header.Get("Content-Type"), tt.want.contentType)
 			assert.Equal(t, tt.want.responseBody, string(resBody))
+		})
+	}
+}
+func TestUpdateMetric(t *testing.T) {
+	type want struct {
+		statusCode  int
+		contentType string
+		metricValue string
+		metricType  service.MetricType
+	}
+
+	tests := []struct {
+		name        string
+		metricType  service.MetricType
+		metricName  string
+		metricValue string
+		gauges      map[string]float64
+		counters    map[string]int64
+		want        want
+	}{
+		{
+			name:        "creates a new counter metric",
+			metricType:  service.Counter,
+			metricName:  "PollCount",
+			metricValue: "1",
+			want: want{
+				statusCode:  http.StatusOK,
+				contentType: "text/plain",
+				metricValue: "1",
+				metricType:  service.Counter,
+			},
+		},
+		{
+			name:        "increments an existing counter metric",
+			metricType:  service.Counter,
+			metricName:  "PollCount",
+			metricValue: "1",
+			counters: map[string]int64{
+				"PollCount": 1,
+			},
+			want: want{
+				statusCode:  http.StatusOK,
+				contentType: "text/plain",
+				metricValue: "2",
+				metricType:  service.Counter,
+			},
+		},
+		{
+			name:        "rejects an invalid counter value without changing the metric",
+			metricType:  service.Counter,
+			metricName:  "PollCount",
+			metricValue: "hello",
+			counters: map[string]int64{
+				"PollCount": 1,
+			},
+			want: want{
+				statusCode:  http.StatusBadRequest,
+				contentType: "text/plain",
+				metricValue: "1",
+				metricType:  service.Counter,
+			},
+		},
+		{
+			name:        "rejects a fractional counter value",
+			metricType:  service.Counter,
+			metricName:  "PollCount",
+			metricValue: "1.111",
+			counters: map[string]int64{
+				"PollCount": 1,
+			},
+			want: want{
+				statusCode:  http.StatusBadRequest,
+				contentType: "text/plain",
+				metricValue: "1",
+				metricType:  service.Counter,
+			},
+		},
+		{
+			name:        "rejects an invalid metric type",
+			metricType:  "invalid",
+			metricName:  "PollCount",
+			metricValue: "2",
+			counters: map[string]int64{
+				"PollCount": 1,
+			},
+			want: want{
+				statusCode:  http.StatusBadRequest,
+				contentType: "text/plain",
+				metricValue: "1",
+				metricType:  service.Counter,
+			},
+		},
+		{
+			name:        "creates a new gauge metric",
+			metricType:  service.Gauge,
+			metricName:  "RandomValue",
+			metricValue: "1.5",
+			want: want{
+				statusCode:  http.StatusOK,
+				contentType: "text/plain",
+				metricValue: "1.5",
+				metricType:  service.Gauge,
+			},
+		},
+		{
+			name:        "replaces the value of an existing gauge metric",
+			metricType:  service.Gauge,
+			metricName:  "RandomValue",
+			metricValue: "2.5",
+			gauges: map[string]float64{
+				"RandomValue": 1.5,
+			},
+			want: want{
+				statusCode:  http.StatusOK,
+				contentType: "text/plain",
+				metricValue: "2.5",
+				metricType:  service.Gauge,
+			},
+		},
+		{
+			name:        "rejects an invalid gauge value without changing the metric",
+			metricType:  service.Gauge,
+			metricName:  "RandomValue",
+			metricValue: "invalid",
+			gauges: map[string]float64{
+				"RandomValue": 1.5,
+			},
+			want: want{
+				statusCode:  http.StatusBadRequest,
+				contentType: "text/plain",
+				metricValue: "1.5",
+				metricType:  service.Gauge,
+			},
+		},
+		{
+			name:        "rejects an empty metric value without changing the metric",
+			metricType:  service.Gauge,
+			metricName:  "RandomValue",
+			metricValue: "",
+			gauges: map[string]float64{
+				"RandomValue": 1.5,
+			},
+			want: want{
+				statusCode:  http.StatusBadRequest,
+				contentType: "text/plain",
+				metricValue: "1.5",
+				metricType:  service.Gauge,
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			request := newTestRequest(http.MethodPost, map[string]string{
+				"metricType":  string(tt.metricType),
+				"metricName":  tt.metricName,
+				"metricValue": tt.metricValue,
+			})
+
+			storage := setupStorage(t, tt.gauges, tt.counters)
+
+			c := service.NewCollector(storage)
+			w := httptest.NewRecorder()
+
+			h := UpdateMetric(c)
+			h(w, request)
+
+			res := w.Result()
+			defer res.Body.Close()
+
+			require.Equal(t, tt.want.statusCode, res.StatusCode)
+			assert.Contains(t, res.Header.Get("Content-Type"), tt.want.contentType)
+
+			got, err := c.Get(service.MetricGet{
+				Type: tt.want.metricType,
+				Name: tt.metricName,
+			})
+			require.NoError(t, err)
+			assert.Equal(t, tt.want.metricValue, got)
 		})
 	}
 }
