@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"errors"
 	"log/slog"
 	"math/rand/v2"
 	"runtime"
@@ -18,20 +19,20 @@ func New(
 	pollInterval, reportInterval time.Duration,
 	log *slog.Logger,
 	publisher MetricsPublisher,
-) *agent {
+) (*agent, error) {
 	if publisher == nil {
-		panic("nil Publisher")
+		return nil, errors.New("nil Publisher")
 	}
 	if log == nil {
-		panic("nil Logger")
+		return nil, errors.New("nil Logger")
 	}
 
 	if pollInterval <= 0 {
-		panic("pollInterval must be a positive value")
+		return nil, errors.New("pollInterval must be a positive value")
 	}
 
 	if reportInterval <= 0 {
-		panic("reportInterval must be a positive value")
+		return nil, errors.New("reportInterval must be a positive value")
 	}
 
 	return &agent{
@@ -42,7 +43,7 @@ func New(
 			publisher: publisher,
 			counter:   make(CounterMetrics),
 		},
-	}
+	}, nil
 }
 
 func (a *agent) Run() {

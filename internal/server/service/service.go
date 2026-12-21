@@ -1,6 +1,7 @@
 package service
 
 import (
+	"errors"
 	"fmt"
 	"strconv"
 )
@@ -33,11 +34,11 @@ type collector struct {
 	storage Storage
 }
 
-func NewCollector(storage Storage) *collector {
+func NewCollector(storage Storage) (*collector, error) {
 	if storage == nil {
-		panic("nil Storage")
+		return nil, errors.New("nil Storage")
 	}
-	return &collector{storage: storage}
+	return &collector{storage: storage}, nil
 }
 
 func (c *collector) Get(metric MetricGet) (string, error) {

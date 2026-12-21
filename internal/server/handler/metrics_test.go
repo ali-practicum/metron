@@ -103,7 +103,8 @@ func TestGetMetrics(t *testing.T) {
 			request := newTestRequest(http.MethodGet, nil)
 			storage := setupStorage(t, tt.gauges, tt.counters)
 
-			c := service.NewCollector(storage)
+			c, err := service.NewCollector(storage)
+			require.NoError(t, err)
 			w := httptest.NewRecorder()
 
 			h := GetMetrics(c)
@@ -197,7 +198,8 @@ func TestGetMetric(t *testing.T) {
 
 			storage := setupStorage(t, tt.gauges, tt.counters)
 
-			c := service.NewCollector(storage)
+			c, err := service.NewCollector(storage)
+			require.NoError(t, err)
 			w := httptest.NewRecorder()
 
 			h := GetMetric(c)
@@ -373,7 +375,9 @@ func TestUpdateMetric(t *testing.T) {
 
 			storage := setupStorage(t, tt.gauges, tt.counters)
 
-			c := service.NewCollector(storage)
+			c, err := service.NewCollector(storage)
+			require.NoError(t, err)
+
 			w := httptest.NewRecorder()
 
 			h := UpdateMetric(c)
