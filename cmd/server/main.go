@@ -5,8 +5,8 @@ import (
 	"net/http"
 
 	"github.com/ali-practicum/metron/internal/server"
-	"github.com/ali-practicum/metron/internal/server/repository"
 	"github.com/ali-practicum/metron/internal/server/service"
+	"github.com/ali-practicum/metron/internal/server/storage"
 )
 
 func main() {
@@ -17,7 +17,7 @@ func main() {
 }
 
 func run() error {
-	storage := repository.NewMemoryStorage()
+	storage := storage.NewMemoryStorage()
 	c, err := service.NewCollector(storage)
 	if err != nil {
 		return err

@@ -6,15 +6,15 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/ali-practicum/metron/internal/server/repository"
 	"github.com/ali-practicum/metron/internal/server/service"
+	"github.com/ali-practicum/metron/internal/server/storage"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
 func setupStorage(t *testing.T, gauges map[string]float64, counters map[string]int64) service.Storage {
 	t.Helper()
-	storage := repository.NewMemoryStorage()
+	storage := storage.NewMemoryStorage()
 
 	for key, val := range gauges {
 		err := storage.SetGauge(key, val)
