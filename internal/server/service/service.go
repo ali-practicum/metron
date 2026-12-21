@@ -18,15 +18,74 @@ type MetricUpdate struct {
 	Value string
 }
 
-type Service struct {
+type MetricGet struct {
+	Type MetricType
+	Name string
+}
+
+type MetricValue struct {
+	Type  MetricType
+	Value string
+	Name  string
+}
+
+type collector struct {
 	storage Storage
 }
 
-func New(storage Storage) *Service {
-	return &Service{storage: storage}
+func NewCollector(storage Storage) *collector {
+	if storage == nil {
+		panic("nil Storage")
+	}
+	return &collector{storage: storage}
 }
 
-func (m *Service) Update(metric MetricUpdate) error {
+func (c *collector) Get(metric MetricGet) (string, error) {
+	switch metric.Type {
+	case Counter:
+		val, err := c.storage.GetCounter(metric.Name)
+		if err != nil {
+			return "", err
+		}
+		return strconv.FormatInt(val, 10), nil
+	case Gauge:
+		val, err := c.storage.GetGauge(metric.Name)
+		if err != nil {
+			return "", err
+		}
+		return strconv.FormatFloat(val, 'f', -1, 64), nil
+	default:
+		return "", ErrInvalidMetricType
+	}
+}
+
+func (c *collector) GetAll() []MetricValue {
+	counters := c.storage.GetAllCounters()
+	gauges := c.storage.GetAllGauges()
+
+	m := make([]MetricValue, 0, len(counters)+len(gauges))
+
+	for k, v := range counters {
+		val := strconv.FormatInt(v, 10)
+		m = append(m, MetricValue{
+			Type:  "counter",
+			Value: val,
+			Name:  k,
+		})
+	}
+
+	for k, v := range gauges {
+		val := strconv.FormatFloat(v, 'f', -1, 64)
+		m = append(m, MetricValue{
+			Type:  "gauge",
+			Value: val,
+			Name:  k,
+		})
+	}
+	return m
+}
+
+func (c *collector) Update(metric MetricUpdate) error {
 	if metric.Value == "" {
 		return ErrEmptyValue
 	}
@@ -36,14 +95,14 @@ func (m *Service) Update(metric MetricUpdate) error {
 		if err != nil {
 			return fmt.Errorf("%w (%s): %w", ErrInvalidValue, metric.Type, err)
 		}
-		_, err = m.storage.AddCounter(metric.Name, val)
+		_, err = c.storage.AddCounter(metric.Name, val)
 		return err
 	case Gauge:
 		val, err := strconv.ParseFloat(metric.Value, 64)
 		if err != nil {
 			return fmt.Errorf("%w (%s): %w", ErrInvalidValue, metric.Type, err)
 		}
-		return m.storage.SetGauge(metric.Name, val)
+		return c.storage.SetGauge(metric.Name, val)
 	default:
 		return ErrInvalidMetricType
 	}
