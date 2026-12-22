@@ -1,17 +1,48 @@
 package agent
 
 import (
+	"sync"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 )
 
-type stubPublisher struct{}
+type fakePublisher struct {
+	publishCounterError error
+	publishGaugeError   error
+	mu                  sync.RWMutex
+	gauges              GaugeMetrics
+	counters            CounterMetrics
+}
 
-func (p *stubPublisher) PublishGauge(gauge GaugeMetrics) error {
+func newFakePublisher() *fakePublisher {
+	return &fakePublisher{
+		gauges:   make(GaugeMetrics),
+		counters: make(CounterMetrics),
+	}
+}
+
+func (p *fakePublisher) PublishGauge(gauge GaugeMetrics) error {
+	if p.publishGaugeError != nil {
+		return p.publishGaugeError
+	}
+
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	for k, v := range gauge {
+		p.gauges[k] = v
+	}
 	return nil
 }
-func (p *stubPublisher) PublishCounter(counter CounterMetrics) error {
+func (p *fakePublisher) PublishCounter(counter CounterMetrics) error {
+	if p.publishCounterError != nil {
+		return p.publishCounterError
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	for k, v := range counter {
+		p.counters[k] += v
+	}
 	return nil
 }
 
@@ -63,7 +94,7 @@ func TestMetricsCollect(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			p := &stubPublisher{}
+			p := newFakePublisher()
 			m := &metrics{
 				publisher: p,
 				counter:   make(CounterMetrics),
