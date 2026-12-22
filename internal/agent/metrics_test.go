@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"errors"
 	"sync"
 	"testing"
 
@@ -15,10 +16,12 @@ type fakePublisher struct {
 	counters             CounterMetrics
 }
 
-func newFakePublisher() *fakePublisher {
+func newFakePublisher(publishCountersError, publishGaugesError error) *fakePublisher {
 	return &fakePublisher{
-		gauges:   make(GaugeMetrics),
-		counters: make(CounterMetrics),
+		publishCountersError: publishCountersError,
+		publishGaugesError:   publishGaugesError,
+		gauges:               make(GaugeMetrics),
+		counters:             make(CounterMetrics),
 	}
 }
 
@@ -94,7 +97,7 @@ func TestMetricsCollect(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			p := newFakePublisher()
+			p := newFakePublisher(nil, nil)
 			m := &metrics{
 				publisher: p,
 				counters:  make(CounterMetrics),
@@ -106,6 +109,114 @@ func TestMetricsCollect(t *testing.T) {
 
 			assert.Equal(t, tt.want.gauges, m.gauges)
 			assert.Equal(t, tt.want.counters, m.counters)
+		})
+	}
+}
+
+func TestMetricsPublish(t *testing.T) {
+	type want struct {
+		agentGauges   GaugeMetrics
+		agentCounters CounterMetrics
+
+		publishGauges   GaugeMetrics
+		publishCounters CounterMetrics
+	}
+
+	errPublishGauges := errors.New("failed to publish gauges")
+	errPublishCounters := errors.New("failed to publish counters")
+
+	tests := []struct {
+		name                 string
+		gauges               []GaugeMetrics
+		want                 want
+		publishGaugesError   error
+		publishCountersError error
+	}{
+		{
+			name: "publishes counters and gauges successfully",
+			gauges: []GaugeMetrics{
+				{"Alloc": 100, "HeapAlloc": 200},
+			},
+			want: want{
+				agentGauges:     GaugeMetrics{"Alloc": 100, "HeapAlloc": 200},
+				agentCounters:   CounterMetrics{},
+				publishGauges:   GaugeMetrics{"Alloc": 100, "HeapAlloc": 200},
+				publishCounters: CounterMetrics{"PollCount": 1},
+			},
+		},
+		{
+			name: "restores counters when counter publication fails",
+			gauges: []GaugeMetrics{
+				{"Alloc": 100, "HeapAlloc": 200},
+			},
+			publishCountersError: errPublishGauges,
+			want: want{
+				agentGauges:     GaugeMetrics{"Alloc": 100, "HeapAlloc": 200},
+				agentCounters:   CounterMetrics{"PollCount": 1},
+				publishGauges:   GaugeMetrics{"Alloc": 100, "HeapAlloc": 200},
+				publishCounters: CounterMetrics{},
+			},
+		},
+		{
+			name: "keeps counters published when gauge publication fails",
+			gauges: []GaugeMetrics{
+				{"Alloc": 100, "HeapAlloc": 200},
+			},
+			publishGaugesError: errPublishCounters,
+			want: want{
+				agentGauges:     GaugeMetrics{"Alloc": 100, "HeapAlloc": 200},
+				agentCounters:   CounterMetrics{},
+				publishGauges:   GaugeMetrics{},
+				publishCounters: CounterMetrics{"PollCount": 1},
+			},
+		},
+		{
+			name: "returns both errors when both publications fail",
+			gauges: []GaugeMetrics{
+				{"Alloc": 100, "HeapAlloc": 200},
+			},
+			publishGaugesError:   errPublishCounters,
+			publishCountersError: errPublishGauges,
+			want: want{
+				agentGauges:     GaugeMetrics{"Alloc": 100, "HeapAlloc": 200},
+				agentCounters:   CounterMetrics{"PollCount": 1},
+				publishGauges:   GaugeMetrics{},
+				publishCounters: CounterMetrics{},
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			p := newFakePublisher(tt.publishCountersError, tt.publishGaugesError)
+			m := &metrics{
+				publisher: p,
+				counters:  make(CounterMetrics),
+			}
+
+			for _, gauges := range tt.gauges {
+				m.collect(gauges)
+			}
+
+			err := m.publish()
+
+			if tt.publishCountersError != nil {
+				assert.ErrorIs(t, err, tt.publishCountersError)
+			}
+
+			if tt.publishGaugesError != nil {
+				assert.ErrorIs(t, err, tt.publishGaugesError)
+			}
+
+			if tt.publishCountersError == nil && tt.publishGaugesError == nil {
+				assert.NoError(t, err)
+			}
+
+			assert.Equal(t, tt.want.agentGauges, m.gauges)
+			assert.Equal(t, tt.want.agentCounters, m.counters)
+
+			assert.Equal(t, tt.want.publishGauges, p.gauges)
+			assert.Equal(t, tt.want.publishCounters, p.counters)
 		})
 	}
 }
