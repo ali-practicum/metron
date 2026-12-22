@@ -9,44 +9,44 @@ type GaugeMetrics map[string]float64
 type CounterMetrics map[string]int64
 
 type MetricsPublisher interface {
-	PublishGauge(gauge GaugeMetrics) error
-	PublishCounter(counter CounterMetrics) error
+	PublishGauges(gauges GaugeMetrics) error
+	PublishCounters(counters CounterMetrics) error
 }
 
 type metrics struct {
 	publisher MetricsPublisher
 
-	mu      sync.Mutex
-	gauge   GaugeMetrics
-	counter CounterMetrics
+	mu       sync.Mutex
+	gauges   GaugeMetrics
+	counters CounterMetrics
 }
 
-func (m *metrics) collect(gauge GaugeMetrics) {
+func (m *metrics) collect(gauges GaugeMetrics) {
 	m.mu.Lock()
-	m.counter["PollCount"]++
-	m.gauge = gauge
+	m.counters["PollCount"]++
+	m.gauges = gauges
 	m.mu.Unlock()
 }
 
 func (m *metrics) publish() error {
 	m.mu.Lock()
-	counter := m.counter
-	gauge := m.gauge
-	m.counter = make(CounterMetrics)
+	counters := m.counters
+	gauges := m.gauges
+	m.counters = make(CounterMetrics)
 
 	m.mu.Unlock()
 
-	counterErr := m.publisher.PublishCounter(counter)
+	countersErr := m.publisher.PublishCounters(counters)
 
-	if counterErr != nil {
+	if countersErr != nil {
 		m.mu.Lock()
-		for key, val := range counter {
-			m.counter[key] += val
+		for key, val := range counters {
+			m.counters[key] += val
 		}
 		m.mu.Unlock()
 	}
 
-	gaugeErr := m.publisher.PublishGauge(gauge)
+	gaugesErr := m.publisher.PublishGauges(gauges)
 
-	return errors.Join(counterErr, gaugeErr)
+	return errors.Join(countersErr, gaugesErr)
 }

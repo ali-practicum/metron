@@ -16,7 +16,7 @@ func NewHTTPPublisher(hostname string) *httpPublisher {
 	return &httpPublisher{hostname: hostname}
 }
 
-func (h *httpPublisher) update(metricType, metricName, metricValue string) error {
+func (h *httpPublisher) updateMetric(metricType, metricName, metricValue string) error {
 	url := fmt.Sprintf("http://%s/update/%s/%s/%s", h.hostname, metricType, metricName, metricValue)
 	resp, err := http.Post(url, "text/plain", nil)
 
@@ -32,10 +32,10 @@ func (h *httpPublisher) update(metricType, metricName, metricValue string) error
 	return nil
 }
 
-func (h *httpPublisher) PublishGauge(gauge agent.GaugeMetrics) error {
-	for k, v := range gauge {
+func (h *httpPublisher) PublishGauges(gauges agent.GaugeMetrics) error {
+	for k, v := range gauges {
 		val := strconv.FormatFloat(v, 'f', -1, 64)
-		err := h.update("gauge", k, val)
+		err := h.updateMetric("gauge", k, val)
 
 		if err != nil {
 			return err
@@ -45,10 +45,10 @@ func (h *httpPublisher) PublishGauge(gauge agent.GaugeMetrics) error {
 	return nil
 }
 
-func (h *httpPublisher) PublishCounter(counter agent.CounterMetrics) error {
-	for k, v := range counter {
+func (h *httpPublisher) PublishCounters(counters agent.CounterMetrics) error {
+	for k, v := range counters {
 		val := strconv.FormatInt(v, 10)
-		err := h.update("counter", k, val)
+		err := h.updateMetric("counter", k, val)
 
 		if err != nil {
 			return err

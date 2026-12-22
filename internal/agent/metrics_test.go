@@ -8,11 +8,11 @@ import (
 )
 
 type fakePublisher struct {
-	publishCounterError error
-	publishGaugeError   error
-	mu                  sync.RWMutex
-	gauges              GaugeMetrics
-	counters            CounterMetrics
+	publishCountersError error
+	publishGaugesError   error
+	mu                   sync.RWMutex
+	gauges               GaugeMetrics
+	counters             CounterMetrics
 }
 
 func newFakePublisher() *fakePublisher {
@@ -22,25 +22,25 @@ func newFakePublisher() *fakePublisher {
 	}
 }
 
-func (p *fakePublisher) PublishGauge(gauge GaugeMetrics) error {
-	if p.publishGaugeError != nil {
-		return p.publishGaugeError
+func (p *fakePublisher) PublishGauges(gauges GaugeMetrics) error {
+	if p.publishGaugesError != nil {
+		return p.publishGaugesError
 	}
 
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	for k, v := range gauge {
+	for k, v := range gauges {
 		p.gauges[k] = v
 	}
 	return nil
 }
-func (p *fakePublisher) PublishCounter(counter CounterMetrics) error {
-	if p.publishCounterError != nil {
-		return p.publishCounterError
+func (p *fakePublisher) PublishCounters(counters CounterMetrics) error {
+	if p.publishCountersError != nil {
+		return p.publishCountersError
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	for k, v := range counter {
+	for k, v := range counters {
 		p.counters[k] += v
 	}
 	return nil
@@ -48,8 +48,8 @@ func (p *fakePublisher) PublishCounter(counter CounterMetrics) error {
 
 func TestMetricsCollect(t *testing.T) {
 	type want struct {
-		gauge   GaugeMetrics
-		counter CounterMetrics
+		gauges   GaugeMetrics
+		counters CounterMetrics
 	}
 
 	tests := []struct {
@@ -97,15 +97,15 @@ func TestMetricsCollect(t *testing.T) {
 			p := newFakePublisher()
 			m := &metrics{
 				publisher: p,
-				counter:   make(CounterMetrics),
+				counters:  make(CounterMetrics),
 			}
 
-			for _, gauge := range tt.gauges {
-				m.collect(gauge)
+			for _, gauges := range tt.gauges {
+				m.collect(gauges)
 			}
 
-			assert.Equal(t, tt.want.gauge, m.gauge)
-			assert.Equal(t, tt.want.counter, m.counter)
+			assert.Equal(t, tt.want.gauges, m.gauges)
+			assert.Equal(t, tt.want.counters, m.counters)
 		})
 	}
 }
