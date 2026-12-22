@@ -1,8 +1,9 @@
 package main
 
 import (
-	"log"
+	"log/slog"
 	"net/http"
+	"os"
 
 	"github.com/ali-practicum/metron/internal/server"
 	"github.com/ali-practicum/metron/internal/server/service"
@@ -11,8 +12,10 @@ import (
 
 func main() {
 	parseFlags()
+	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 	if err := run(); err != nil {
-		log.Fatal(err)
+		logger.Error("failed to run server", "error", err)
+		os.Exit(1)
 	}
 }
 

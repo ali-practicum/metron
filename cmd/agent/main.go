@@ -1,7 +1,6 @@
 package main
 
 import (
-	"log"
 	"log/slog"
 	"os"
 	"time"
@@ -12,13 +11,14 @@ import (
 
 func main() {
 	parseFlags()
-	if err := run(); err != nil {
-		log.Fatal(err)
+	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
+	if err := run(logger); err != nil {
+		logger.Error("failed to run agent", "error", err)
+		os.Exit(1)
 	}
 }
 
-func run() error {
-	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
+func run(logger *slog.Logger) error {
 	httpPublisher := publisher.NewHTTPPublisher(addr.String())
 	a, err := agent.New(time.Duration(pollInterval)*time.Second, time.Duration(reportInterval)*time.Second, logger, httpPublisher)
 
