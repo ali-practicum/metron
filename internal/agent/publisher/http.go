@@ -3,6 +3,7 @@ package publisher
 import (
 	"fmt"
 	"net/http"
+	"net/url"
 	"strconv"
 
 	"github.com/ali-practicum/metron/internal/agent"
@@ -17,17 +18,29 @@ func NewHTTPPublisher(hostname string) *httpPublisher {
 }
 
 func (h *httpPublisher) updateMetric(metricType, metricName, metricValue string) error {
-	url := fmt.Sprintf("http://%s/update/%s/%s/%s", h.hostname, metricType, metricName, metricValue)
-	resp, err := http.Post(url, "text/plain", nil)
+
+	endpoint, err := url.JoinPath(
+		"http://"+h.hostname,
+		"update",
+		metricType,
+		metricName,
+		metricValue,
+	)
 
 	if err != nil {
-		return fmt.Errorf("%w (%s/%s/%s): %w", agent.ErrMetricPublishFailed, metricType, metricName, metricValue, err)
+		return fmt.Errorf("%w: %s: %w", agent.ErrMetricPublishFailed, endpoint, err)
+	}
+
+	resp, err := http.Post(endpoint, "text/plain", nil)
+
+	if err != nil {
+		return fmt.Errorf("%w: %s: %w", agent.ErrMetricPublishFailed, endpoint, err)
 	}
 
 	defer resp.Body.Close()
 
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return fmt.Errorf("%w (%s/%s/%s): %d", agent.ErrMetricPublishFailed, metricType, metricName, metricValue, resp.StatusCode)
+		return fmt.Errorf("%w: %s: %d %w", agent.ErrMetricPublishFailed, endpoint, resp.StatusCode, err)
 	}
 	return nil
 }
