@@ -10,17 +10,17 @@ import (
 )
 
 type httpPublisher struct {
-	hostname string
+	baseURL string
 }
 
 func NewHTTPPublisher(hostname string) *httpPublisher {
-	return &httpPublisher{hostname: hostname}
+	return &httpPublisher{baseURL: hostname}
 }
 
 func (h *httpPublisher) updateMetric(metricType, metricName, metricValue string) error {
 
 	endpoint, err := url.JoinPath(
-		"http://"+h.hostname,
+		h.baseURL,
 		"update",
 		metricType,
 		metricName,

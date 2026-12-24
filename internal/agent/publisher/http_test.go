@@ -40,7 +40,7 @@ func testPublish(
 		t.Cleanup(server.Close)
 	}
 
-	p := NewHTTPPublisher(server.Listener.Addr().String())
+	p := NewHTTPPublisher(server.URL)
 
 	err := publish(p)
 

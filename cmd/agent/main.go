@@ -19,7 +19,8 @@ func main() {
 }
 
 func run(logger *slog.Logger) error {
-	httpPublisher := publisher.NewHTTPPublisher(addr.String())
+	baseURL := "http://" + addr.String()
+	httpPublisher := publisher.NewHTTPPublisher(baseURL)
 	a, err := agent.New(time.Duration(pollInterval)*time.Second, time.Duration(reportInterval)*time.Second, logger, httpPublisher)
 
 	if err != nil {
