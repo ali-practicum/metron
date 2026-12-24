@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <title>Metrics</title>
+  </head>
+  <body>
+    <main>
+        {{range .}}
+            <p>{{.Name}} ({{.Type}}): {{.Value}}</p>
+        {{else}}
+            <p>No metrics available</p>
+        {{end}}
+    </main>
+  </body>
+</html>
