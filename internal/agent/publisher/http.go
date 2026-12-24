@@ -5,16 +5,26 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"time"
 
 	"github.com/ali-practicum/metron/internal/agent"
 )
 
 type httpPublisher struct {
 	baseURL string
+	client  *http.Client
 }
 
 func NewHTTPPublisher(hostname string) *httpPublisher {
-	return &httpPublisher{baseURL: hostname}
+	return &httpPublisher{
+		baseURL: hostname,
+		client: &http.Client{
+			Timeout: 5 * time.Second,
+			CheckRedirect: func(req *http.Request, via []*http.Request) error {
+				return http.ErrUseLastResponse
+			},
+		},
+	}
 }
 
 func (h *httpPublisher) updateMetric(metricType, metricName, metricValue string) error {
@@ -31,7 +41,7 @@ func (h *httpPublisher) updateMetric(metricType, metricName, metricValue string)
 		return fmt.Errorf("%w: %s: %w", agent.ErrMetricPublishFailed, endpoint, err)
 	}
 
-	resp, err := http.Post(endpoint, "text/plain", nil)
+	resp, err := h.client.Post(endpoint, "text/plain", nil)
 
 	if err != nil {
 		return fmt.Errorf("%w: %s: %w", agent.ErrMetricPublishFailed, endpoint, err)
@@ -40,7 +50,8 @@ func (h *httpPublisher) updateMetric(metricType, metricName, metricValue string)
 	defer resp.Body.Close()
 
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return fmt.Errorf("%w: %s: %d %w", agent.ErrMetricPublishFailed, endpoint, resp.StatusCode, err)
+		return fmt.Errorf("%w: %s: unexpected status code %d",
+			agent.ErrMetricPublishFailed, endpoint, resp.StatusCode)
 	}
 	return nil
 }
