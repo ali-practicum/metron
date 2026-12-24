@@ -15,6 +15,8 @@ type httpPublisher struct {
 	client  *http.Client
 }
 
+var _ agent.MetricsPublisher = (*httpPublisher)(nil)
+
 func NewHTTPPublisher(hostname string) *httpPublisher {
 	return &httpPublisher{
 		baseURL: hostname,

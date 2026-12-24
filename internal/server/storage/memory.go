@@ -13,6 +13,8 @@ type memoryStorage struct {
 	counters map[string]int64
 }
 
+var _ service.Storage = (*memoryStorage)(nil)
+
 func NewMemoryStorage() *memoryStorage {
 	return &memoryStorage{
 		gauges:   make(map[string]float64),
