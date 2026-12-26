@@ -23,11 +23,13 @@ func testPublish(
 
 	var mu sync.Mutex
 
+	gotMethods := make([]string, 0, len(wantPaths))
 	gotPaths := make([]string, 0, len(wantPaths))
 	gotContentTypes := make([]string, 0, len(wantPaths))
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		mu.Lock()
+		gotMethods = append(gotMethods, r.Method)
 		gotPaths = append(gotPaths, r.URL.Path)
 		gotContentTypes = append(gotContentTypes, r.Header.Get("Content-Type"))
 		mu.Unlock()
@@ -59,6 +61,11 @@ func testPublish(
 		return
 	}
 
+	require.Len(t, gotMethods, len(wantPaths))
+	for _, method := range gotMethods {
+		assert.Equal(t, http.MethodPost, method)
+	}
+
 	assert.ElementsMatch(t, wantPaths, gotPaths)
 
 	require.Len(t, gotContentTypes, len(wantPaths))
@@ -80,7 +87,6 @@ func TestPublish(t *testing.T) {
 		responseStatus int
 		closeServer    bool
 		wantErr        error
-		counterMetrics agent.CounterMetrics
 		publish        func(p *httpPublisher) error
 		wantPaths      []string
 	}{
@@ -109,7 +115,6 @@ func TestPublish(t *testing.T) {
 		{
 			name:           "returns error on non-ok response",
 			responseStatus: http.StatusBadRequest,
-			counterMetrics: agent.CounterMetrics{"PollCount": 1},
 			wantErr:        agent.ErrMetricPublishFailed,
 			wantPaths: []string{
 				"/update/counter/PollCount/1",
@@ -130,8 +135,7 @@ func TestPublish(t *testing.T) {
 			},
 		},
 		{
-			name:           "skips publication for empty metrics",
-			counterMetrics: agent.CounterMetrics{},
+			name: "skips publication for empty metrics",
 			publish: func(p *httpPublisher) error {
 				return p.PublishCounters(agent.CounterMetrics{})
 			},
@@ -139,7 +143,7 @@ func TestPublish(t *testing.T) {
 		{
 			name: "skips publication for nil metrics",
 			publish: func(p *httpPublisher) error {
-				return p.PublishCounters(agent.CounterMetrics{})
+				return p.PublishCounters(nil)
 			},
 		},
 	}
