@@ -1,20 +1,14 @@
-package main
+package config
 
 import (
 	"flag"
 
-	"github.com/ali-practicum/metron/internal/config"
+	"github.com/ali-practicum/metron/internal/netaddr"
 )
 
-type Config struct {
-	Addr           config.NetAddress
-	PollInterval   int
-	ReportInterval int
-}
-
-func parseFlags(args []string) (Config, error) {
+func ParseFlags(args []string) (Config, error) {
 	cfg := Config{
-		Addr: config.NetAddress{
+		Addr: netaddr.NetAddress{
 			Host: "localhost",
 			Port: "8080",
 		},

@@ -8,12 +8,13 @@ import (
 	"os"
 
 	"github.com/ali-practicum/metron/internal/server"
+	"github.com/ali-practicum/metron/internal/server/config"
 	"github.com/ali-practicum/metron/internal/server/service"
 	"github.com/ali-practicum/metron/internal/server/storage"
 )
 
 func main() {
-	cfg, err := parseFlags(os.Args[1:])
+	cfg, err := config.ParseFlags(os.Args[1:])
 
 	if errors.Is(err, flag.ErrHelp) {
 		return
@@ -32,7 +33,7 @@ func main() {
 	}
 }
 
-func run(cfg Config) error {
+func run(cfg config.Config) error {
 	storage := storage.NewMemoryStorage()
 	c, err := service.NewCollector(storage)
 	if err != nil {

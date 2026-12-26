@@ -8,11 +8,12 @@ import (
 	"time"
 
 	"github.com/ali-practicum/metron/internal/agent"
+	"github.com/ali-practicum/metron/internal/agent/config"
 	"github.com/ali-practicum/metron/internal/agent/publisher"
 )
 
 func main() {
-	cfg, err := parseFlags(os.Args[1:])
+	cfg, err := config.ParseFlags(os.Args[1:])
 
 	if errors.Is(err, flag.ErrHelp) {
 		return
@@ -31,7 +32,7 @@ func main() {
 	}
 }
 
-func run(cfg Config, logger *slog.Logger) error {
+func run(cfg config.Config, logger *slog.Logger) error {
 	baseURL := "http://" + cfg.Addr.String()
 	httpPublisher := publisher.NewHTTPPublisher(baseURL)
 	a, err := agent.New(time.Duration(cfg.PollInterval)*time.Second, time.Duration(cfg.ReportInterval)*time.Second, logger, httpPublisher)
