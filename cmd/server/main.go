@@ -1,6 +1,8 @@
 package main
 
 import (
+	"errors"
+	"flag"
 	"log/slog"
 	"net/http"
 	"os"
@@ -11,20 +13,31 @@ import (
 )
 
 func main() {
-	parseFlags()
+	cfg, err := parseFlags(os.Args[1:])
+
+	if errors.Is(err, flag.ErrHelp) {
+		return
+	}
+
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
-	if err := run(); err != nil {
+
+	if err != nil {
+		logger.Error("failed to parse config", "error", err)
+		os.Exit(1)
+	}
+
+	if err := run(cfg); err != nil {
 		logger.Error("failed to run server", "error", err)
 		os.Exit(1)
 	}
 }
 
-func run() error {
+func run(cfg Config) error {
 	storage := storage.NewMemoryStorage()
 	c, err := service.NewCollector(storage)
 	if err != nil {
 		return err
 	}
 	r := server.NewRouter(c)
-	return http.ListenAndServe(addr.String(), r)
+	return http.ListenAndServe(cfg.Addr.String(), r)
 }
