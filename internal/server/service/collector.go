@@ -44,15 +44,21 @@ func NewCollector(storage Storage) (*collector, error) {
 func (c *collector) Get(metric MetricGet) (string, error) {
 	switch metric.Type {
 	case Counter:
-		val, err := c.storage.GetCounter(metric.Name)
+		val, ok, err := c.storage.GetCounter(metric.Name)
 		if err != nil {
 			return "", err
 		}
+		if !ok {
+			return "", ErrMetricNotFound
+		}
 		return strconv.FormatInt(val, 10), nil
 	case Gauge:
-		val, err := c.storage.GetGauge(metric.Name)
+		val, ok, err := c.storage.GetGauge(metric.Name)
 		if err != nil {
 			return "", err
+		}
+		if !ok {
+			return "", ErrMetricNotFound
 		}
 		return strconv.FormatFloat(val, 'f', -1, 64), nil
 	default:

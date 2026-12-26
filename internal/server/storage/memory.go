@@ -29,15 +29,12 @@ func (m *memoryStorage) SetGauge(key string, value float64) error {
 	return nil
 }
 
-func (m *memoryStorage) GetGauge(key string) (float64, error) {
+func (m *memoryStorage) GetGauge(key string) (float64, bool, error) {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 
-	if val, ok := m.gauges[key]; ok {
-		return val, nil
-	}
-
-	return 0, service.ErrMetricNotFound
+	val, ok := m.gauges[key]
+	return val, ok, nil
 }
 
 func (m *memoryStorage) AddCounter(key string, value int64) (int64, error) {
@@ -47,15 +44,13 @@ func (m *memoryStorage) AddCounter(key string, value int64) (int64, error) {
 	return m.counters[key], nil
 }
 
-func (m *memoryStorage) GetCounter(key string) (int64, error) {
+func (m *memoryStorage) GetCounter(key string) (int64, bool, error) {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 
-	if val, ok := m.counters[key]; ok {
-		return val, nil
-	}
+	val, ok := m.counters[key]
 
-	return 0, service.ErrMetricNotFound
+	return val, ok, nil
 }
 
 func (m *memoryStorage) GetAllCounters() map[string]int64 {
