@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"context"
 	"errors"
 	"sync"
 )
@@ -9,8 +10,8 @@ type GaugeMetrics map[string]float64
 type CounterMetrics map[string]int64
 
 type MetricsPublisher interface {
-	PublishGauges(gauges GaugeMetrics) error
-	PublishCounters(counters CounterMetrics) error
+	PublishGauges(ctx context.Context, gauges GaugeMetrics) error
+	PublishCounters(ctx context.Context, counters CounterMetrics) error
 }
 
 type metrics struct {
@@ -28,7 +29,7 @@ func (m *metrics) collect(gauges GaugeMetrics) {
 	m.mu.Unlock()
 }
 
-func (m *metrics) publish() error {
+func (m *metrics) publish(ctx context.Context) error {
 	m.mu.Lock()
 	counters := m.counters
 	gauges := m.gauges
@@ -36,7 +37,7 @@ func (m *metrics) publish() error {
 
 	m.mu.Unlock()
 
-	countersErr := m.publisher.PublishCounters(counters)
+	countersErr := m.publisher.PublishCounters(ctx, counters)
 
 	if countersErr != nil {
 		m.mu.Lock()
@@ -46,7 +47,7 @@ func (m *metrics) publish() error {
 		m.mu.Unlock()
 	}
 
-	gaugesErr := m.publisher.PublishGauges(gauges)
+	gaugesErr := m.publisher.PublishGauges(ctx, gauges)
 
 	return errors.Join(countersErr, gaugesErr)
 }

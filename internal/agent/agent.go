@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"context"
 	"errors"
 	"log/slog"
 	"math/rand/v2"
@@ -46,7 +47,7 @@ func New(
 	}, nil
 }
 
-func (a *agent) Run() {
+func (a *agent) Run(ctx context.Context) {
 	var wg sync.WaitGroup
 	wg.Go(func() {
 		var m runtime.MemStats
@@ -61,7 +62,7 @@ func (a *agent) Run() {
 	wg.Go(func() {
 		for {
 			time.Sleep(a.reportInterval)
-			if err := a.metrics.publish(); err != nil {
+			if err := a.metrics.publish(ctx); err != nil {
 				a.log.Error("failed to publish metrics", "error", err)
 			}
 		}

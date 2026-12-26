@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"context"
 	"errors"
 	"sync"
 	"testing"
@@ -16,6 +17,8 @@ type fakePublisher struct {
 	counters             CounterMetrics
 }
 
+var _ MetricsPublisher = (*fakePublisher)(nil)
+
 func newFakePublisher(publishCountersError, publishGaugesError error) *fakePublisher {
 	return &fakePublisher{
 		publishCountersError: publishCountersError,
@@ -25,7 +28,7 @@ func newFakePublisher(publishCountersError, publishGaugesError error) *fakePubli
 	}
 }
 
-func (p *fakePublisher) PublishGauges(gauges GaugeMetrics) error {
+func (p *fakePublisher) PublishGauges(_ context.Context, gauges GaugeMetrics) error {
 	if p.publishGaugesError != nil {
 		return p.publishGaugesError
 	}
@@ -37,7 +40,7 @@ func (p *fakePublisher) PublishGauges(gauges GaugeMetrics) error {
 	}
 	return nil
 }
-func (p *fakePublisher) PublishCounters(counters CounterMetrics) error {
+func (p *fakePublisher) PublishCounters(_ context.Context, counters CounterMetrics) error {
 	if p.publishCountersError != nil {
 		return p.publishCountersError
 	}
@@ -198,7 +201,7 @@ func TestMetricsPublish(t *testing.T) {
 				m.collect(gauges)
 			}
 
-			err := m.publish()
+			err := m.publish(t.Context())
 
 			if tt.publishCountersError != nil {
 				assert.ErrorIs(t, err, tt.publishCountersError)

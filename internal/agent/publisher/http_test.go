@@ -1,6 +1,7 @@
 package publisher
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"sync"
@@ -17,7 +18,7 @@ func testPublish(
 	closeServer bool,
 	wantErr error,
 	wantPaths []string,
-	publish func(*httpPublisher) error,
+	publish func(context.Context, *httpPublisher) error,
 ) {
 	t.Helper()
 
@@ -44,7 +45,7 @@ func testPublish(
 
 	p := NewHTTPPublisher(server.URL)
 
-	err := publish(p)
+	err := publish(t.Context(), p)
 
 	mu.Lock()
 	defer mu.Unlock()
@@ -87,7 +88,7 @@ func TestPublish(t *testing.T) {
 		responseStatus int
 		closeServer    bool
 		wantErr        error
-		publish        func(p *httpPublisher) error
+		publish        func(ctx context.Context, p *httpPublisher) error
 		wantPaths      []string
 	}{
 		{
@@ -97,8 +98,8 @@ func TestPublish(t *testing.T) {
 				"/update/counter/PollCount/1",
 				"/update/counter/SecondCount/2",
 			},
-			publish: func(p *httpPublisher) error {
-				return p.PublishCounters(agent.CounterMetrics{"PollCount": 1, "SecondCount": 2})
+			publish: func(ctx context.Context, p *httpPublisher) error {
+				return p.PublishCounters(ctx, agent.CounterMetrics{"PollCount": 1, "SecondCount": 2})
 			},
 		},
 		{
@@ -108,8 +109,8 @@ func TestPublish(t *testing.T) {
 				"/update/gauge/Alloc/100",
 				"/update/gauge/HeapAlloc/200",
 			},
-			publish: func(p *httpPublisher) error {
-				return p.PublishGauges(agent.GaugeMetrics{"Alloc": 100, "HeapAlloc": 200})
+			publish: func(ctx context.Context, p *httpPublisher) error {
+				return p.PublishGauges(ctx, agent.GaugeMetrics{"Alloc": 100, "HeapAlloc": 200})
 			},
 		},
 		{
@@ -119,8 +120,8 @@ func TestPublish(t *testing.T) {
 			wantPaths: []string{
 				"/update/counter/PollCount/1",
 			},
-			publish: func(p *httpPublisher) error {
-				return p.PublishCounters(agent.CounterMetrics{"PollCount": 1})
+			publish: func(ctx context.Context, p *httpPublisher) error {
+				return p.PublishCounters(ctx, agent.CounterMetrics{"PollCount": 1})
 			},
 		},
 		{
@@ -130,20 +131,20 @@ func TestPublish(t *testing.T) {
 			wantPaths: []string{
 				"/update/counter/PollCount/1",
 			},
-			publish: func(p *httpPublisher) error {
-				return p.PublishCounters(agent.CounterMetrics{"PollCount": 1})
+			publish: func(ctx context.Context, p *httpPublisher) error {
+				return p.PublishCounters(ctx, agent.CounterMetrics{"PollCount": 1})
 			},
 		},
 		{
 			name: "skips publication for empty metrics",
-			publish: func(p *httpPublisher) error {
-				return p.PublishCounters(agent.CounterMetrics{})
+			publish: func(ctx context.Context, p *httpPublisher) error {
+				return p.PublishCounters(ctx, agent.CounterMetrics{})
 			},
 		},
 		{
 			name: "skips publication for nil metrics",
-			publish: func(p *httpPublisher) error {
-				return p.PublishCounters(nil)
+			publish: func(ctx context.Context, p *httpPublisher) error {
+				return p.PublishCounters(ctx, nil)
 			},
 		},
 	}
@@ -151,6 +152,46 @@ func TestPublish(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			testPublish(t, tt.responseStatus, tt.closeServer, tt.wantErr, tt.wantPaths, tt.publish)
+		})
+	}
+}
+
+func TestPublishCanceledContext(t *testing.T) {
+	tests := []struct {
+		name    string
+		publish func(ctx context.Context, p *httpPublisher) error
+	}{
+		{
+			name: "PublishCounters",
+			publish: func(ctx context.Context, p *httpPublisher) error {
+				return p.PublishCounters(ctx, agent.CounterMetrics{"PollCount": 1})
+			},
+		},
+		{
+			name: "PublishGauges",
+			publish: func(ctx context.Context, p *httpPublisher) error {
+				return p.PublishGauges(ctx, agent.GaugeMetrics{"Alloc": 100, "HeapAlloc": 200})
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				t.Error("unexpected request with canceled context")
+				w.WriteHeader(http.StatusBadRequest)
+			}))
+
+			t.Cleanup(server.Close)
+
+			p := NewHTTPPublisher(server.URL)
+			ctx, cancel := context.WithCancel(t.Context())
+			cancel()
+
+			err := tt.publish(ctx, p)
+
+			require.ErrorIs(t, err, agent.ErrMetricPublishFailed)
+			require.ErrorIs(t, err, context.Canceled)
 		})
 	}
 }

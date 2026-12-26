@@ -1,6 +1,7 @@
 package publisher
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -29,8 +30,7 @@ func NewHTTPPublisher(hostname string) *httpPublisher {
 	}
 }
 
-func (h *httpPublisher) updateMetric(metricType, metricName, metricValue string) error {
-
+func (h *httpPublisher) updateMetric(ctx context.Context, metricType, metricName, metricValue string) error {
 	endpoint, err := url.JoinPath(
 		h.baseURL,
 		"update",
@@ -43,7 +43,19 @@ func (h *httpPublisher) updateMetric(metricType, metricName, metricValue string)
 		return fmt.Errorf("%w: %s: %w", agent.ErrMetricPublishFailed, endpoint, err)
 	}
 
-	resp, err := h.client.Post(endpoint, "text/plain", nil)
+	req, err := http.NewRequestWithContext(
+		ctx,
+		http.MethodPost,
+		endpoint,
+		nil,
+	)
+
+	if err != nil {
+		return fmt.Errorf("%w: %s: %w", agent.ErrMetricPublishFailed, endpoint, err)
+	}
+	req.Header.Set("Content-Type", "text/plain")
+
+	resp, err := h.client.Do(req)
 
 	if err != nil {
 		return fmt.Errorf("%w: %s: %w", agent.ErrMetricPublishFailed, endpoint, err)
@@ -58,10 +70,10 @@ func (h *httpPublisher) updateMetric(metricType, metricName, metricValue string)
 	return nil
 }
 
-func (h *httpPublisher) PublishGauges(gauges agent.GaugeMetrics) error {
+func (h *httpPublisher) PublishGauges(ctx context.Context, gauges agent.GaugeMetrics) error {
 	for k, v := range gauges {
 		val := strconv.FormatFloat(v, 'f', -1, 64)
-		err := h.updateMetric("gauge", k, val)
+		err := h.updateMetric(ctx, "gauge", k, val)
 
 		if err != nil {
 			return err
@@ -71,10 +83,10 @@ func (h *httpPublisher) PublishGauges(gauges agent.GaugeMetrics) error {
 	return nil
 }
 
-func (h *httpPublisher) PublishCounters(counters agent.CounterMetrics) error {
+func (h *httpPublisher) PublishCounters(ctx context.Context, counters agent.CounterMetrics) error {
 	for k, v := range counters {
 		val := strconv.FormatInt(v, 10)
-		err := h.updateMetric("counter", k, val)
+		err := h.updateMetric(ctx, "counter", k, val)
 
 		if err != nil {
 			return err
