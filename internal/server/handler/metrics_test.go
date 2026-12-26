@@ -2,6 +2,7 @@ package handler
 
 import (
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -107,7 +108,8 @@ func TestGetMetrics(t *testing.T) {
 			require.NoError(t, err)
 			w := httptest.NewRecorder()
 
-			h := GetMetrics(c)
+			logger := slog.New(slog.DiscardHandler)
+			h := GetMetrics(c, logger)
 			h(w, request)
 
 			res := w.Result()
@@ -202,7 +204,8 @@ func TestGetMetric(t *testing.T) {
 			require.NoError(t, err)
 			w := httptest.NewRecorder()
 
-			h := GetMetric(c)
+			logger := slog.New(slog.DiscardHandler)
+			h := GetMetric(c, logger)
 			h(w, request)
 
 			res := w.Result()
@@ -380,7 +383,8 @@ func TestUpdateMetric(t *testing.T) {
 
 			w := httptest.NewRecorder()
 
-			h := UpdateMetric(c)
+			logger := slog.New(slog.DiscardHandler)
+			h := UpdateMetric(c, logger)
 			h(w, request)
 
 			res := w.Result()

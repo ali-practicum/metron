@@ -27,18 +27,18 @@ func main() {
 		os.Exit(1)
 	}
 
-	if err := run(cfg); err != nil {
+	if err := run(cfg, logger); err != nil {
 		logger.Error("failed to run server", "error", err)
 		os.Exit(1)
 	}
 }
 
-func run(cfg config.Config) error {
+func run(cfg config.Config, logger *slog.Logger) error {
 	storage := storage.NewMemoryStorage()
 	c, err := service.NewCollector(storage)
 	if err != nil {
 		return err
 	}
-	r := server.NewRouter(c)
+	r := server.NewRouter(c, logger)
 	return http.ListenAndServe(cfg.Addr.String(), r)
 }
