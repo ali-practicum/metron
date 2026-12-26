@@ -6,18 +6,28 @@ import (
 	"github.com/ali-practicum/metron/internal/config"
 )
 
-var (
-	addr config.NetAddress = config.NetAddress{
-		Host: "localhost",
-		Port: "8080",
-	}
-	pollInterval   int
-	reportInterval int
-)
+type Config struct {
+	Addr           config.NetAddress
+	PollInterval   int
+	ReportInterval int
+}
 
-func parseFlags() {
-	flag.Var(&addr, "a", "Net address host:port")
-	flag.IntVar(&pollInterval, "p", 2, "poll interval")
-	flag.IntVar(&reportInterval, "r", 10, "report interval")
-	flag.Parse()
+func parseFlags(args []string) (Config, error) {
+	cfg := Config{
+		Addr: config.NetAddress{
+			Host: "localhost",
+			Port: "8080",
+		},
+	}
+
+	f := flag.NewFlagSet("agent", flag.ContinueOnError)
+	f.Var(&cfg.Addr, "a", "Net address host:port")
+	f.IntVar(&cfg.PollInterval, "p", 2, "poll interval")
+	f.IntVar(&cfg.ReportInterval, "r", 10, "report interval")
+
+	if err := f.Parse(args); err != nil {
+		return Config{}, err
+	}
+
+	return cfg, nil
 }

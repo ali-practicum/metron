@@ -1,6 +1,8 @@
 package main
 
 import (
+	"errors"
+	"flag"
 	"log/slog"
 	"os"
 	"time"
@@ -10,18 +12,29 @@ import (
 )
 
 func main() {
-	parseFlags()
+	cfg, err := parseFlags(os.Args[1:])
+
+	if errors.Is(err, flag.ErrHelp) {
+		return
+	}
+
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
-	if err := run(logger); err != nil {
+
+	if err != nil {
+		logger.Error("failed to parse config", "error", err)
+		os.Exit(1)
+	}
+
+	if err := run(cfg, logger); err != nil {
 		logger.Error("failed to run agent", "error", err)
 		os.Exit(1)
 	}
 }
 
-func run(logger *slog.Logger) error {
-	baseURL := "http://" + addr.String()
+func run(cfg Config, logger *slog.Logger) error {
+	baseURL := "http://" + cfg.Addr.String()
 	httpPublisher := publisher.NewHTTPPublisher(baseURL)
-	a, err := agent.New(time.Duration(pollInterval)*time.Second, time.Duration(reportInterval)*time.Second, logger, httpPublisher)
+	a, err := agent.New(time.Duration(cfg.PollInterval)*time.Second, time.Duration(cfg.ReportInterval)*time.Second, logger, httpPublisher)
 
 	if err != nil {
 		return err
