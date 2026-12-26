@@ -51,23 +51,37 @@ func (a *agent) Run(ctx context.Context) {
 	var wg sync.WaitGroup
 	wg.Go(func() {
 		var m runtime.MemStats
+		ticker := time.NewTicker(a.pollInterval)
+		defer ticker.Stop()
 		for {
-			time.Sleep(a.pollInterval)
-			runtime.ReadMemStats(&m)
-			gauges := makeGaugeMetrics(&m)
-			a.metrics.collect(gauges)
-		}
-	})
-
-	wg.Go(func() {
-		for {
-			time.Sleep(a.reportInterval)
-			if err := a.metrics.publish(ctx); err != nil {
-				a.log.Error("failed to publish metrics", "error", err)
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				runtime.ReadMemStats(&m)
+				gauges := makeGaugeMetrics(&m)
+				a.metrics.collect(gauges)
 			}
 		}
 	})
 
+	wg.Go(func() {
+		ticker := time.NewTicker(a.reportInterval)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				if err := a.metrics.publish(ctx); err != nil {
+					a.log.Error("failed to publish metrics", "error", err)
+				}
+			}
+		}
+	})
+
+	// NOTE: Pending metrics may be lost on shutdown.
+	// Consider flushing them before the agent terminates.
 	wg.Wait()
 }
 
