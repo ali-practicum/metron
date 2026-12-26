@@ -66,9 +66,18 @@ func (c *collector) Get(metric MetricGet) (string, error) {
 	}
 }
 
-func (c *collector) GetAll() []MetricValue {
-	counters := c.storage.GetAllCounters()
-	gauges := c.storage.GetAllGauges()
+func (c *collector) GetAll() ([]MetricValue, error) {
+	counters, err := c.storage.GetAllCounters()
+
+	if err != nil {
+		return nil, err
+	}
+
+	gauges, err := c.storage.GetAllGauges()
+
+	if err != nil {
+		return nil, err
+	}
 
 	m := make([]MetricValue, 0, len(counters)+len(gauges))
 
@@ -89,7 +98,7 @@ func (c *collector) GetAll() []MetricValue {
 			Name:  k,
 		})
 	}
-	return m
+	return m, nil
 }
 
 func (c *collector) Update(metric MetricUpdate) error {

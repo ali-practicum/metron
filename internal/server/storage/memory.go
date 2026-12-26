@@ -53,14 +53,14 @@ func (m *memoryStorage) GetCounter(key string) (int64, bool, error) {
 	return val, ok, nil
 }
 
-func (m *memoryStorage) GetAllCounters() map[string]int64 {
+func (m *memoryStorage) GetAllCounters() (map[string]int64, error) {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
-	return maps.Clone(m.counters)
+	return maps.Clone(m.counters), nil
 }
 
-func (m *memoryStorage) GetAllGauges() map[string]float64 {
+func (m *memoryStorage) GetAllGauges() (map[string]float64, error) {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
-	return maps.Clone(m.gauges)
+	return maps.Clone(m.gauges), nil
 }

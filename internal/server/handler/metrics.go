@@ -13,7 +13,7 @@ import (
 
 type Collector interface {
 	Get(metric service.MetricGet) (string, error)
-	GetAll() []service.MetricValue
+	GetAll() ([]service.MetricValue, error)
 	Update(metric service.MetricUpdate) error
 }
 
@@ -23,16 +23,20 @@ var views embed.FS
 func GetMetrics(c Collector) func(http.ResponseWriter, *http.Request) {
 	tpl := template.Must(template.ParseFS(views, "views/metrics.html"))
 	return func(w http.ResponseWriter, r *http.Request) {
-		m := c.GetAll()
-
-		var buf bytes.Buffer
-
-		err := tpl.Execute(&buf, m)
+		m, err := c.GetAll()
 
 		if err != nil {
 			http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
 			return
 		}
+
+		var buf bytes.Buffer
+
+		if err := tpl.Execute(&buf, m); err != nil {
+			http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
+			return
+		}
+
 		w.Header().Set("Content-Type", "text/html")
 		w.Write(buf.Bytes())
 	}
