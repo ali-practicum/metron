@@ -1,11 +1,16 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"flag"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
+	"os/signal"
+	"syscall"
+	"time"
 
 	"github.com/ali-practicum/metron/internal/server"
 	"github.com/ali-practicum/metron/internal/server/config"
@@ -34,11 +39,60 @@ func main() {
 }
 
 func run(cfg config.Config, logger *slog.Logger) error {
+	const (
+		readHeaderTimeout = 5 * time.Second
+		shutdownTimeout   = 30 * time.Second
+	)
+
 	storage := storage.NewMemoryStorage()
 	c, err := service.NewCollector(storage)
+
 	if err != nil {
 		return err
 	}
 	r := server.NewRouter(c, logger)
-	return http.ListenAndServe(cfg.Addr.String(), r)
+
+	srv := &http.Server{
+		Addr:              cfg.Addr.String(),
+		Handler:           r,
+		ReadHeaderTimeout: readHeaderTimeout,
+	}
+
+	ctx, stop := signal.NotifyContext(
+		context.Background(),
+		os.Interrupt,
+		syscall.SIGTERM,
+	)
+	defer stop()
+
+	serverErr := make(chan error, 1)
+
+	listener, err := net.Listen("tcp", srv.Addr)
+	if err != nil {
+		return err
+	}
+
+	logger.Info("HTTP server listening", "address", listener.Addr().String())
+
+	go func() {
+		serverErr <- srv.Serve(listener)
+	}()
+
+	select {
+	case err := <-serverErr:
+		if errors.Is(err, http.ErrServerClosed) {
+			return nil
+		}
+		return err
+	case <-ctx.Done():
+		stop()
+		logger.Info("shutdown signal received")
+	}
+	shutdownCtx, cancel := context.WithTimeout(
+		context.Background(),
+		shutdownTimeout,
+	)
+	defer cancel()
+
+	return srv.Shutdown(shutdownCtx)
 }
