@@ -32,3 +32,48 @@ func TestConcurrentCounterUpdates(t *testing.T) {
 	require.Equal(t, true, ok)
 	assert.Equal(t, int64(200), val)
 }
+
+func TestConcurrentCounterReadWrite(t *testing.T) {
+	var wg sync.WaitGroup
+	m := storage.NewMemoryStorage()
+
+	// Ensure the metric exists before starting concurrent operations.
+	_, err := m.AddCounter("PollCount", 0)
+	require.NoError(t, err)
+
+	wg.Go(func() {
+		for range 100 {
+			_, err := m.AddCounter("PollCount", 1)
+			assert.NoError(t, err)
+		}
+	})
+
+	wg.Go(func() {
+		for range 100 {
+			val, ok, err := m.GetCounter("PollCount")
+			assert.NoError(t, err)
+			assert.True(t, ok)
+			assert.GreaterOrEqual(t, val, int64(0))
+			assert.LessOrEqual(t, val, int64(100))
+		}
+	})
+
+	wg.Go(func() {
+		for range 100 {
+			counters, err := m.GetAllCounters()
+			assert.NoError(t, err)
+			assert.Len(t, counters, 1)
+			assert.Contains(t, counters, "PollCount")
+			assert.GreaterOrEqual(t, counters["PollCount"], int64(0))
+			assert.LessOrEqual(t, counters["PollCount"], int64(100))
+		}
+	})
+
+	wg.Wait()
+
+	val, ok, err := m.GetCounter("PollCount")
+
+	require.NoError(t, err)
+	require.True(t, ok)
+	assert.Equal(t, int64(100), val)
+}
