@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-type agent struct {
+type Agent struct {
 	pollInterval, reportInterval time.Duration
 	log                          *slog.Logger
 	metrics                      *metrics
@@ -20,7 +20,7 @@ func New(
 	pollInterval, reportInterval time.Duration,
 	log *slog.Logger,
 	publisher MetricsPublisher,
-) (*agent, error) {
+) (*Agent, error) {
 	if publisher == nil {
 		return nil, errors.New("nil Publisher")
 	}
@@ -36,7 +36,7 @@ func New(
 		return nil, errors.New("reportInterval must be a positive value")
 	}
 
-	return &agent{
+	return &Agent{
 		pollInterval:   pollInterval,
 		reportInterval: reportInterval,
 		log:            log,
@@ -47,7 +47,7 @@ func New(
 	}, nil
 }
 
-func (a *agent) Run(ctx context.Context) {
+func (a *Agent) Run(ctx context.Context) {
 	var wg sync.WaitGroup
 	wg.Go(func() {
 		var m runtime.MemStats
