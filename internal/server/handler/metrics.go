@@ -12,16 +12,10 @@ import (
 	"github.com/ali-practicum/metron/internal/server/service"
 )
 
-type Collector interface {
-	Get(metric service.MetricGet) (string, error)
-	GetAll() ([]service.MetricValue, error)
-	Update(metric service.MetricUpdate) error
-}
-
 //go:embed views/*.html
 var views embed.FS
 
-func GetMetrics(c Collector, logger *slog.Logger) func(http.ResponseWriter, *http.Request) {
+func GetMetrics(c *service.Collector, logger *slog.Logger) func(http.ResponseWriter, *http.Request) {
 	tpl := template.Must(template.ParseFS(views, "views/metrics.html"))
 	return func(w http.ResponseWriter, r *http.Request) {
 		m, err := c.GetAll()
@@ -45,7 +39,7 @@ func GetMetrics(c Collector, logger *slog.Logger) func(http.ResponseWriter, *htt
 	}
 }
 
-func GetMetric(c Collector, logger *slog.Logger) func(http.ResponseWriter, *http.Request) {
+func GetMetric(c *service.Collector, logger *slog.Logger) func(http.ResponseWriter, *http.Request) {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/plain")
 		metricType := r.PathValue("metricType")
@@ -83,7 +77,7 @@ func GetMetric(c Collector, logger *slog.Logger) func(http.ResponseWriter, *http
 	}
 }
 
-func UpdateMetric(c Collector, logger *slog.Logger) func(http.ResponseWriter, *http.Request) {
+func UpdateMetric(c *service.Collector, logger *slog.Logger) func(http.ResponseWriter, *http.Request) {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/plain")
 		metricType := r.PathValue("metricType")

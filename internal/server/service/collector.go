@@ -30,18 +30,18 @@ type MetricValue struct {
 	Name  string
 }
 
-type collector struct {
+type Collector struct {
 	storage Storage
 }
 
-func NewCollector(storage Storage) (*collector, error) {
+func NewCollector(storage Storage) (*Collector, error) {
 	if storage == nil {
 		return nil, errors.New("nil Storage")
 	}
-	return &collector{storage: storage}, nil
+	return &Collector{storage: storage}, nil
 }
 
-func (c *collector) Get(metric MetricGet) (string, error) {
+func (c *Collector) Get(metric MetricGet) (string, error) {
 	switch metric.Type {
 	case Counter:
 		val, ok, err := c.storage.GetCounter(metric.Name)
@@ -66,7 +66,7 @@ func (c *collector) Get(metric MetricGet) (string, error) {
 	}
 }
 
-func (c *collector) GetAll() ([]MetricValue, error) {
+func (c *Collector) GetAll() ([]MetricValue, error) {
 	counters, err := c.storage.GetAllCounters()
 
 	if err != nil {
@@ -101,7 +101,7 @@ func (c *collector) GetAll() ([]MetricValue, error) {
 	return m, nil
 }
 
-func (c *collector) Update(metric MetricUpdate) error {
+func (c *Collector) Update(metric MetricUpdate) error {
 	if metric.Value == "" {
 		return ErrEmptyValue
 	}
