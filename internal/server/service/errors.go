@@ -12,4 +12,5 @@ var (
 	ErrInvalidMetricType = fmt.Errorf("%w: invalid metric type", ErrValidation)
 	ErrInvalidValue      = fmt.Errorf("%w: invalid value for a metric type", ErrValidation)
 	ErrEmptyValue        = fmt.Errorf("%w: metric value is empty", ErrValidation)
+	ErrEmptyName         = fmt.Errorf("%w: metric name is empty", ErrValidation)
 )

@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"testing"
 
 	"github.com/ali-practicum/metron/internal/server/service"
@@ -190,6 +191,16 @@ func TestGetMetric(t *testing.T) {
 				responseBody: "validation error: invalid metric type\n",
 			},
 		},
+		{
+			name:       "returns 400 when the metric name is empty",
+			metricType: service.Gauge,
+			metricName: "",
+			want: want{
+				statusCode:   http.StatusBadRequest,
+				contentType:  "text/plain",
+				responseBody: "validation error: metric name is empty\n",
+			},
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -367,7 +378,23 @@ func TestUpdateMetric(t *testing.T) {
 				metricType:  service.Gauge,
 			},
 		},
+		{
+			name:        "rejects an empty metric name without changing the metric",
+			metricType:  service.Gauge,
+			metricName:  "",
+			metricValue: "42.5",
+			gauges: map[string]float64{
+				"": 1.5,
+			},
+			want: want{
+				statusCode:  http.StatusBadRequest,
+				contentType: "text/plain",
+				metricValue: "1.5",
+				metricType:  service.Gauge,
+			},
+		},
 	}
+
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			request := newTestRequest(http.MethodPost, map[string]string{
@@ -393,11 +420,27 @@ func TestUpdateMetric(t *testing.T) {
 			require.Equal(t, tt.want.statusCode, res.StatusCode)
 			assert.Contains(t, res.Header.Get("Content-Type"), tt.want.contentType)
 
-			got, err := c.Get(service.MetricGet{
-				Type: tt.want.metricType,
-				Name: tt.metricName,
-			})
-			require.NoError(t, err)
+			var got string
+
+			switch tt.want.metricType {
+			case service.Gauge:
+				val, ok, err := storage.GetGauge(tt.metricName)
+				require.NoError(t, err)
+				require.True(t, ok)
+
+				got = strconv.FormatFloat(val, 'f', -1, 64)
+
+			case service.Counter:
+				val, ok, err := storage.GetCounter(tt.metricName)
+				require.NoError(t, err)
+				require.True(t, ok)
+
+				got = strconv.FormatInt(val, 10)
+
+			default:
+				t.Fatalf("unexpected metric type: %s", tt.want.metricType)
+			}
+
 			assert.Equal(t, tt.want.metricValue, got)
 		})
 	}

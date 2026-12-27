@@ -42,6 +42,9 @@ func NewCollector(storage Storage) (*Collector, error) {
 }
 
 func (c *Collector) Get(metric MetricGet) (string, error) {
+	if metric.Name == "" {
+		return "", ErrEmptyName
+	}
 	switch metric.Type {
 	case Counter:
 		val, ok, err := c.storage.GetCounter(metric.Name)
@@ -105,6 +108,10 @@ func (c *Collector) Update(metric MetricUpdate) error {
 	if metric.Value == "" {
 		return ErrEmptyValue
 	}
+	if metric.Name == "" {
+		return ErrEmptyName
+	}
+
 	switch metric.Type {
 	case Counter:
 		val, err := strconv.ParseInt(metric.Value, 10, 64)
