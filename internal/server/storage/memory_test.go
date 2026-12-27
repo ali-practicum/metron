@@ -15,12 +15,14 @@ func TestConcurrentCounterUpdates(t *testing.T) {
 
 	wg.Go(func() {
 		for range 100 {
-			m.AddCounter("PollCount", 1)
+			_, err := m.AddCounter("PollCount", 1)
+			assert.NoError(t, err)
 		}
 	})
 	wg.Go(func() {
 		for range 100 {
-			m.AddCounter("PollCount", 1)
+			_, err := m.AddCounter("PollCount", 1)
+			assert.NoError(t, err)
 		}
 	})
 
@@ -29,7 +31,7 @@ func TestConcurrentCounterUpdates(t *testing.T) {
 	val, ok, err := m.GetCounter("PollCount")
 
 	require.NoError(t, err)
-	require.Equal(t, true, ok)
+	require.True(t, ok)
 	assert.Equal(t, int64(200), val)
 }
 
