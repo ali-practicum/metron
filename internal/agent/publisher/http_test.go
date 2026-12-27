@@ -99,7 +99,8 @@ func TestPublish(t *testing.T) {
 				"/update/counter/SecondCount/2",
 			},
 			publish: func(ctx context.Context, p *httpPublisher) error {
-				return p.PublishCounters(ctx, agent.CounterMetrics{"PollCount": 1, "SecondCount": 2})
+				_, err := p.PublishCounters(ctx, agent.CounterMetrics{"PollCount": 1, "SecondCount": 2})
+				return err
 			},
 		},
 		{
@@ -121,7 +122,8 @@ func TestPublish(t *testing.T) {
 				"/update/counter/PollCount/1",
 			},
 			publish: func(ctx context.Context, p *httpPublisher) error {
-				return p.PublishCounters(ctx, agent.CounterMetrics{"PollCount": 1})
+				_, err := p.PublishCounters(ctx, agent.CounterMetrics{"PollCount": 1})
+				return err
 			},
 		},
 		{
@@ -132,19 +134,22 @@ func TestPublish(t *testing.T) {
 				"/update/counter/PollCount/1",
 			},
 			publish: func(ctx context.Context, p *httpPublisher) error {
-				return p.PublishCounters(ctx, agent.CounterMetrics{"PollCount": 1})
+				_, err := p.PublishCounters(ctx, agent.CounterMetrics{"PollCount": 1})
+				return err
 			},
 		},
 		{
 			name: "skips publication for empty metrics",
 			publish: func(ctx context.Context, p *httpPublisher) error {
-				return p.PublishCounters(ctx, agent.CounterMetrics{})
+				_, err := p.PublishCounters(ctx, agent.CounterMetrics{})
+				return err
 			},
 		},
 		{
 			name: "skips publication for nil metrics",
 			publish: func(ctx context.Context, p *httpPublisher) error {
-				return p.PublishCounters(ctx, nil)
+				_, err := p.PublishCounters(ctx, nil)
+				return err
 			},
 		},
 	}
@@ -164,7 +169,8 @@ func TestPublishCanceledContext(t *testing.T) {
 		{
 			name: "PublishCounters",
 			publish: func(ctx context.Context, p *httpPublisher) error {
-				return p.PublishCounters(ctx, agent.CounterMetrics{"PollCount": 1})
+				_, err := p.PublishCounters(ctx, agent.CounterMetrics{"PollCount": 1})
+				return err
 			},
 		},
 		{

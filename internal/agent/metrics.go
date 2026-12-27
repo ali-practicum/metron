@@ -9,9 +9,17 @@ import (
 type GaugeMetrics map[string]float64
 type CounterMetrics map[string]int64
 
+// MetricsPublisher publishes collected metrics.
 type MetricsPublisher interface {
+	// PublishGauges publishes gauge values and returns an error
+	// if publication fails.
 	PublishGauges(ctx context.Context, gauges GaugeMetrics) error
-	PublishCounters(ctx context.Context, counters CounterMetrics) error
+
+	// PublishCounters publishes counter increments and returns
+	// counters whose delivery was not confirmed, along with an error
+	// if any publication fails.
+	// Successfully published counters must not be included in the result.
+	PublishCounters(ctx context.Context, counters CounterMetrics) (CounterMetrics, error)
 }
 
 type metrics struct {
@@ -37,11 +45,11 @@ func (m *metrics) publish(ctx context.Context) error {
 
 	m.mu.Unlock()
 
-	countersErr := m.publisher.PublishCounters(ctx, counters)
+	remaining, countersErr := m.publisher.PublishCounters(ctx, counters)
 
 	if countersErr != nil {
 		m.mu.Lock()
-		for key, val := range counters {
+		for key, val := range remaining {
 			m.counters[key] += val
 		}
 		m.mu.Unlock()

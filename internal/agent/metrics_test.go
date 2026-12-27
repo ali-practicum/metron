@@ -40,16 +40,16 @@ func (p *fakePublisher) PublishGauges(_ context.Context, gauges GaugeMetrics) er
 	}
 	return nil
 }
-func (p *fakePublisher) PublishCounters(_ context.Context, counters CounterMetrics) error {
+func (p *fakePublisher) PublishCounters(_ context.Context, counters CounterMetrics) (CounterMetrics, error) {
 	if p.publishCountersError != nil {
-		return p.publishCountersError
+		return counters, p.publishCountersError
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	for k, v := range counters {
 		p.counters[k] += v
 	}
-	return nil
+	return CounterMetrics{}, nil
 }
 
 func TestMetricsCollect(t *testing.T) {

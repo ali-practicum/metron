@@ -2,6 +2,7 @@ package publisher
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -83,15 +84,19 @@ func (h *httpPublisher) PublishGauges(ctx context.Context, gauges agent.GaugeMet
 	return nil
 }
 
-func (h *httpPublisher) PublishCounters(ctx context.Context, counters agent.CounterMetrics) error {
+func (h *httpPublisher) PublishCounters(ctx context.Context, counters agent.CounterMetrics) (agent.CounterMetrics, error) {
+	remaining := make(agent.CounterMetrics)
+	var counterErr error
+
 	for k, v := range counters {
 		val := strconv.FormatInt(v, 10)
 		err := h.updateMetric(ctx, "counter", k, val)
 
 		if err != nil {
-			return err
+			remaining[k] = v
+			counterErr = errors.Join(counterErr, err)
 		}
 	}
 
-	return nil
+	return remaining, counterErr
 }
