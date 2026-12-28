@@ -201,3 +201,47 @@ func TestPublishCanceledContext(t *testing.T) {
 		})
 	}
 }
+
+func TestPublishCountersPartialFailure(t *testing.T) {
+	var mu sync.Mutex
+	var gotPaths []string
+
+	wantPaths := []string{
+		"/update/counter/PollCount/1",
+		"/update/counter/SecondCount/2",
+		"/update/counter/ThirdCount/3",
+	}
+
+	server := httptest.NewServer(http.HandlerFunc(
+		func(w http.ResponseWriter, r *http.Request) {
+			mu.Lock()
+			gotPaths = append(gotPaths, r.URL.Path)
+			mu.Unlock()
+
+			if r.URL.Path == "/update/counter/SecondCount/2" {
+				w.WriteHeader(http.StatusInternalServerError)
+				return
+			}
+
+			w.WriteHeader(http.StatusOK)
+		},
+	))
+	t.Cleanup(server.Close)
+
+	p := NewHTTPPublisher(server.URL)
+
+	counters := agent.CounterMetrics{
+		"PollCount":   1,
+		"SecondCount": 2,
+		"ThirdCount":  3,
+	}
+
+	remaining, err := p.PublishCounters(context.Background(), counters)
+
+	require.ErrorIs(t, err, agent.ErrMetricPublishFailed)
+
+	mu.Lock()
+	assert.ElementsMatch(t, wantPaths, gotPaths)
+	mu.Unlock()
+	assert.Equal(t, agent.CounterMetrics{"SecondCount": 2}, remaining)
+}
