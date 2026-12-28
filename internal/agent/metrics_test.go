@@ -12,6 +12,7 @@ import (
 type fakePublisher struct {
 	publishCountersError error
 	publishGaugesError   error
+	counterErrors        map[string]error
 	mu                   sync.RWMutex
 	gauges               GaugeMetrics
 	counters             CounterMetrics
@@ -40,16 +41,32 @@ func (p *fakePublisher) PublishGauges(_ context.Context, gauges GaugeMetrics) er
 	}
 	return nil
 }
-func (p *fakePublisher) PublishCounters(_ context.Context, counters CounterMetrics) (CounterMetrics, error) {
+
+func (p *fakePublisher) PublishCounters(
+	_ context.Context,
+	counters CounterMetrics,
+) (CounterMetrics, error) {
 	if p.publishCountersError != nil {
 		return counters, p.publishCountersError
 	}
+
 	p.mu.Lock()
 	defer p.mu.Unlock()
+
+	remaining := make(CounterMetrics)
+	var publishErr error
+
 	for k, v := range counters {
+		if err := p.counterErrors[k]; err != nil {
+			remaining[k] = v
+			publishErr = errors.Join(publishErr, err)
+			continue
+		}
+
 		p.counters[k] += v
 	}
-	return CounterMetrics{}, nil
+
+	return remaining, publishErr
 }
 
 func TestMetricsCollect(t *testing.T) {
@@ -222,4 +239,33 @@ func TestMetricsPublish(t *testing.T) {
 			assert.Equal(t, tt.want.publishCounters, p.counters)
 		})
 	}
+}
+
+func TestMetricsPublishPartialFailure(t *testing.T) {
+	p := newFakePublisher(nil, nil)
+
+	p.counterErrors = map[string]error{
+		"SecondCount": ErrMetricPublishFailed,
+	}
+
+	m := &metrics{
+		publisher: p,
+		gauges:    make(GaugeMetrics),
+		counters: CounterMetrics{
+			"PollCount":   1,
+			"SecondCount": 2,
+			"ThirdCount":  3,
+		},
+	}
+
+	err := m.publish(context.Background())
+
+	assert.ErrorIs(t, err, ErrMetricPublishFailed)
+
+	assert.Equal(t, CounterMetrics{"SecondCount": 2}, m.counters)
+
+	assert.Equal(t, CounterMetrics{
+		"PollCount":  1,
+		"ThirdCount": 3,
+	}, p.counters)
 }
