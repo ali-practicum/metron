@@ -52,6 +52,13 @@ func run(cfg config.Config, logger *slog.Logger) error {
 
 	defer stop()
 
+	logger.Info(
+		"agent started",
+		"server_url", baseURL,
+		"poll_interval", cfg.PollInterval,
+		"report_interval", cfg.ReportInterval,
+	)
+
 	a.Run(ctx)
 	return nil
 }
