@@ -1,44 +1,54 @@
-# go-musthave-metrics-tpl
+# Metron
 
-Шаблон репозитория для трека «Сервер сбора метрик и алертинга».
+Metrics Collection and Alerting Service
 
-## Начало работы
+## Build and installation
 
-1. Склонируйте репозиторий в любую подходящую директорию на вашем компьютере.
-2. В корне репозитория выполните команду `go mod init <name>` (где `<name>` — адрес вашего репозитория на GitHub без префикса `https://`) для создания модуля.
+Build the agent and server binaries:
 
-## Обновление шаблона
-
-Чтобы иметь возможность получать обновления автотестов и других частей шаблона, выполните команду:
-
-```
-git remote add -m v2 template https://github.com/Yandex-Practicum/go-musthave-metrics-tpl.git
+```sh
+make build
 ```
 
-Для обновления кода автотестов выполните команду:
+The binaries will be available in the `bin/` directory.
 
+Local installation (installs binaries into `$(go env GOPATH)/bin`):
+
+```sh
+make install
 ```
-git fetch template && git checkout template/v2 .github
+
+## Usage
+
+### Server
+
+```sh
+./bin/server -a localhost:8080
 ```
 
-Затем добавьте полученные изменения в свой репозиторий.
+| Flag | Description           | Default          |
+| ---- | --------------------- | ---------------- |
+| `-a` | Server listen address | `localhost:8080` |
 
-## Запуск автотестов
+### Agent
 
-Для успешного запуска автотестов называйте ветки `iter<number>`, где `<number>` — порядковый номер инкремента. Например, в ветке с названием `iter4` запустятся автотесты для инкрементов с первого по четвёртый.
+```sh
+./bin/agent -a localhost:8080 -p 2 -r 10
+```
 
-При мёрже ветки с инкрементом в основную ветку `main` будут запускаться все автотесты.
+| Flag | Description                | Default          |
+| ---- | -------------------------- | ---------------- |
+| `-a` | Server address             | `localhost:8080` |
+| `-p` | Poll interval in seconds   | `2`              |
+| `-r` | Report interval in seconds | `10`             |
 
-Подробнее про локальный и автоматический запуск читайте в [README автотестов](https://github.com/Yandex-Practicum/go-autotests).
+## Development
 
-## Структура проекта
-
-Приведённая в этом репозитории структура проекта является рекомендуемой, но не обязательной.
-
-Это лишь пример организации кода, который поможет вам в реализации сервиса.
-
-При необходимости можно вносить изменения в структуру проекта, использовать любые библиотеки и предпочитаемые структурные паттерны организации кода приложения, например:
-- **DDD** (Domain-Driven Design)
-- **Clean Architecture**
-- **Hexagonal Architecture**
-- **Layered Architecture**
+| Command      | Description                      |
+| ------------ | -------------------------------- |
+| `make fmt`   | Format source code               |
+| `make vet`   | Run static analysis              |
+| `make tidy`  | Tidy module dependencies         |
+| `make test`  | Run tests with the race detector |
+| `make check` | Run all development checks       |
+| `make clean` | Remove build artifacts           |
